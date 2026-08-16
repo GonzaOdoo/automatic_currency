@@ -1,0 +1,21 @@
+<odoo><record id="ir_cron_update_currency_rates_from_dolar_api"
+        model="ir.cron">
+
+    <field name="name">Actualizar cotizaciones DólarAPI</field>
+
+    <field name="model_id"
+           ref="base.model_res_currency"/>
+
+    <field name="state">code</field>
+
+    <field name="code">
+model._cron_update_api_rates()
+    </field>
+
+    <field name="interval_number">1</field>
+    <field name="interval_type">days</field>
+
+    <field name="active">True</field>
+
+</record>
+</odoo>
