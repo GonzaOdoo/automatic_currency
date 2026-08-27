@@ -119,50 +119,60 @@ class ResCurrency(models.Model):
                 api_value,
             ))
 
-        Rate = self.env['res.currency.rate']
-
-        existing_rate = Rate.search([
-            ('currency_id', '=', self.id),
-            ('company_id', '=', self.env.company.root_id.id),
-            ('name', '=', rate_date),
-        ], limit=1)
-
-        if existing_rate:
-            _logger.info(
-                "Ya existe cotización para %s del %s. No se crea otra.",
-                self.display_name,
-                rate_date,
-            )
-            return existing_rate
-
         # DólarAPI devuelve ARS por USD.
-        #
-        # Odoo necesita el rate técnico inverso:
         #
         # API: 1 USD = 1510 ARS
         # Odoo rate: 1 / 1510
-        #
         technical_rate = 1.0 / api_value
 
-        rate = Rate.create({
-            'currency_id': self.id,
-            'company_id': self.env.company.root_id.id,
-            'name': rate_date,
-            'rate': technical_rate,
-        })
+        Rate = self.env['res.currency.rate']
 
-        _logger.info(
-            "Cotización API creada para %s: fecha=%s, "
-            "valor API=%s, rate Odoo=%s, fuente=%s, valor=%s",
-            self.display_name,
-            rate_date,
-            api_value,
-            technical_rate,
-            self.api_source,
-            self.api_value,
-        )
+        companies = self.env['res.company'].search([
+            ('active', '=', True),
+        ])
 
-        return rate
+        rates = Rate.browse()
+
+        for company in companies:
+            existing_rate = Rate.search([
+                ('currency_id', '=', self.id),
+                ('company_id', '=', company.id),
+                ('name', '=', rate_date),
+            ], limit=1)
+
+            if existing_rate:
+                _logger.info(
+                    "Ya existe cotización para %s del %s en la empresa %s. "
+                    "No se crea otra.",
+                    self.display_name,
+                    rate_date,
+                    company.display_name,
+                )
+                rates |= existing_rate
+                continue
+
+            rate = Rate.create({
+                'currency_id': self.id,
+                'company_id': company.id,
+                'name': rate_date,
+                'rate': technical_rate,
+            })
+
+            rates |= rate
+
+            _logger.info(
+                "Cotización API creada para %s: empresa=%s, fecha=%s, "
+                "valor API=%s, rate Odoo=%s, fuente=%s, valor=%s",
+                self.display_name,
+                company.display_name,
+                rate_date,
+                api_value,
+                technical_rate,
+                self.api_source,
+                self.api_value,
+            )
+
+        return rates
 
     @api.model
     def _cron_update_api_rates(self):
